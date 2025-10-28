@@ -1,0 +1,28 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard | Aura</title>
+    <link rel="stylesheet" href="{% static 'aura_app/style.css' %}">
+</head>
+<body>
+    <div class="container">
+        <h1>Aura Health Dashboard</h1>
+        <a href="{% url 'aura_app:upload_report' %}" class="btn">Upload Report</a>
+        <a href="{% url 'aura_app:chat' %}" class="btn">Ask AI</a>
+
+        {% if latest %}
+        <h2>Latest Report: {{ latest.file_name }}</h2>
+        <p><strong>Health Score:</strong> {{ latest.health_score }}</p>
+        <ul>
+            {% for k, v in latest.parsed.items %}
+            <li>{{ k }} — {{ v.value }} {{ v.unit }} ({{ v.low }} - {{ v.high }})</li>
+            {% endfor %}
+        </ul>
+        <h3>AI Summary</h3>
+        <pre>{{ latest.ai_summary }}</pre>
+        {% endif %}
+    </div>
+</body>
+</html>
+

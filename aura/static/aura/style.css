@@ -1,0 +1,31 @@
+body {
+    background: linear-gradient(135deg, #A1C4FD, #C2E9FB);
+    font-family: "Poppins", sans-serif;
+    margin: 0;
+    padding: 0;
+    color: #333;
+}
+
+.container, .chat-container {
+    max-width: 700px;
+    margin: 60px auto;
+    background: #fff;
+    border-radius: 16px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+
+.btn {
+    background: #4A90E2;
+    color: white;
+    padding: 10px 18px;
+    border-radius: 8px;
+    text-decoration: none;
+    margin: 5px;
+    display: inline-block;
+    transition: 0.3s;
+}
+
+.btn:hover {
+    background: #357ABD;
+}

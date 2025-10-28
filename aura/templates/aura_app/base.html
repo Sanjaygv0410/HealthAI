@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>AURA — Intelligent Health Companion</title>
+
+  <!-- Tailwind CDN for hackathon/dev -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    .glass { background: rgba(255,255,255,0.8); backdrop-filter: blur(6px); }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-pink-100 via-sky-100 to-lime-100 p-6">
+  <div class="max-w-6xl mx-auto">
+    <header class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-sky-600">AURA</h1>
+        <p class="text-sm text-slate-600">Your intelligent health companion — demo</p>
+      </div>
+      <nav class="flex gap-3">
+        <a href="{% url 'aura_app:dashboard' %}" class="px-3 py-2 rounded-lg bg-gradient-to-r from-pink-300 to-purple-300 text-white font-semibold">Dashboard</a>
+        <a href="{% url 'aura_app:upload' %}" class="px-3 py-2 rounded-lg bg-gradient-to-r from-sky-300 to-cyan-300 text-white font-semibold">Upload</a>
+        <a href="{% url 'aura_app:chat' %}" class="px-3 py-2 rounded-lg bg-gradient-to-r from-orange-300 to-amber-300 text-white font-semibold">Chat</a>
+      </nav>
+    </header>
+
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="mt-8 text-center text-slate-500 text-sm">© 2025 AURA — Hackathon prototype</footer>
+  </div>
+</body>
+</html>

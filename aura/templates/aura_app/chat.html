@@ -1,0 +1,28 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Aura AI Chat</title>
+    <script>
+        async function sendMsg() {
+            const msg = document.getElementById("msg").value;
+            const res = await fetch("/api/chat/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: msg })
+            });
+            const data = await res.json();
+            document.getElementById("chatBox").innerHTML += `<p><b>You:</b> ${msg}</p><p><b>AI:</b> ${data.reply}</p>`;
+            document.getElementById("msg").value = "";
+        }
+    </script>
+</head>
+<body>
+    <div class="chat-container">
+        <h1>Aura Chatbot</h1>
+        <div id="chatBox"></div>
+        <input id="msg" type="text" placeholder="Ask about Vitamin D, Cholesterol..." />
+        <button onclick="sendMsg()">Send</button>
+    </div>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Your Health Reports</title>
+    <link rel="stylesheet" href="{% static 'aura/style.css' %}">
+</head>
+<body>
+    <div class="container">
+        <h1>Welcome, {{ user.username }}</h1>
+        <h2>Your Uploaded Reports</h2>
+        <ul>
+            {% for report in reports %}
+                <li><strong>{{ report.title }}</strong> - {{ report.description }}</li>
+            {% empty %}
+                <li>No reports yet.</li>
+            {% endfor %}
+        </ul>
+        <a href="{% url 'upload_report' %}">Upload New Report</a>
+    </div>
+</body>
+</html>

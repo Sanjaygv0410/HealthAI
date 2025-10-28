@@ -1,0 +1,18 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upload Report | Aura</title>
+    <link rel="stylesheet" href="{% static 'aura_app/style.css' %}">
+</head>
+<body>
+    <div class="container">
+        <h1>Upload New Report</h1>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn">Upload</button>
+        </form>
+    </div>
+</body>
+</html>
