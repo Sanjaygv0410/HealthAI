@@ -43,6 +43,10 @@ class AuraPhase2Tests(TestCase):
     def tearDown(self):
         shutil.rmtree(self.temp_media, ignore_errors=True)
 
+    def test_vercel_production_host_is_allowed(self):
+        response = self.client.get("/", HTTP_HOST="health-ai-lovat.vercel.app")
+        self.assertEqual(response.status_code, 200)
+
     def test_empty_database_dashboard_behavior(self):
         response = self.client.get(reverse("aura_app:dashboard"))
         self.assertEqual(response.status_code, 200)
