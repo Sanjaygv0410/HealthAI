@@ -1,28 +1,229 @@
-{% load static %}
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Aura AI Chat</title>
-    <script>
-        async function sendMsg() {
-            const msg = document.getElementById("msg").value;
-            const res = await fetch("/api/chat/", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ message: msg })
-            });
-            const data = await res.json();
-            document.getElementById("chatBox").innerHTML += `<p><b>You:</b> ${msg}</p><p><b>AI:</b> ${data.reply}</p>`;
-            document.getElementById("msg").value = "";
-        }
-    </script>
-</head>
-<body>
-    <div class="chat-container">
-        <h1>Aura Chatbot</h1>
-        <div id="chatBox"></div>
-        <input id="msg" type="text" placeholder="Ask about Vitamin D, Cholesterol..." />
-        <button onclick="sendMsg()">Send</button>
+{% extends "aura_app/base.html" %}
+
+{% block title %}AI Doctor — AURA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">AI Doctor</h1>
+        <p class="page-subtitle">Ask AURA about your lab values, symptoms, nutrition, and personalized next steps.</p>
     </div>
-</body>
-</html>
+    <div class="header-actions">
+        <a href="{% url 'aura_app:upload_report' %}" class="btn btn-secondary">
+            <i data-lucide="upload"></i>
+            <span>Upload New Report</span>
+        </a>
+    </div>
+</div>
+
+<section class="grid-sidebar-right">
+    <!-- Main Chat Card -->
+    <div class="card chat-panel">
+        <div class="chat-panel-header">
+            <div class="chat-doctor-id">
+                <div class="chat-doctor-avatar">
+                    <i data-lucide="sparkles"></i>
+                </div>
+                <div>
+                    <div style="font-weight:700;font-size:15px;">AURA Clinical Assistant</div>
+                    <div style="font-size:12.5px;color:var(--text-secondary);">Instant biomarker &amp; wellness guidance</div>
+                </div>
+            </div>
+            <span class="online-pill">
+                <span class="online-dot"></span>
+                Online
+            </span>
+        </div>
+
+        <div id="chatBox" class="chat-messages" aria-live="polite">
+            <div class="chat-bubble ai">
+                <div class="chat-sender">AURA AI Doctor</div>
+                <div>
+                    Hello! I'm AURA, your educational health companion. I can explain verified report values and general health terms, but I cannot diagnose.
+                    {% if latest and latest.parsed %}
+                    Your latest report, <strong>{{ latest.file_name }}</strong>, is available as context. Values marked for review are not treated as verified facts.
+                    {% elif latest %}
+                    Your latest report, <strong>{{ latest.file_name }}</strong>, has no verified extracted values available for discussion yet.
+                    {% else %}
+                    Upload a report to let me answer questions about its verified extracted values.
+                    {% endif %}
+                </div>
+            </div>
+            {% for item in conversation_messages %}
+            <div class="chat-bubble {% if item.role == 'user' %}user{% else %}ai{% endif %}">
+                <div class="chat-sender">{% if item.role == 'user' %}You{% else %}AURA AI Doctor{% endif %}</div>
+                <div>{{ item.message|linebreaksbr }}</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="chat-prompts">
+            <button type="button" class="prompt-chip" onclick="quickAsk('How is my Vitamin D?')">Vitamin D</button>
+            <button type="button" class="prompt-chip" onclick="quickAsk('Explain my Cholesterol')">Cholesterol</button>
+            <button type="button" class="prompt-chip" onclick="quickAsk('What about Hemoglobin?')">Hemoglobin</button>
+            <button type="button" class="prompt-chip" onclick="quickAsk('Summarize my health score')">Health Score Summary</button>
+        </div>
+
+        <form class="chat-composer" onsubmit="event.preventDefault(); sendMsg();">
+            {% csrf_token %}
+            <input id="msg" class="aura-input" type="text" placeholder="Ask about Vitamin D, Cholesterol, Hemoglobin, or your latest report..." autocomplete="off">
+            <button id="sendButton" type="submit" class="btn btn-primary">
+                <i data-lucide="send"></i>
+                <span>Send</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Context Side Panel -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i data-lucide="clipboard-pulse"></i>
+                        <span>Latest Report Context</span>
+                    </h2>
+                    <p class="card-subtitle">
+                        {% if latest %}{{ latest.file_name }}{% else %}No reports uploaded yet{% endif %}
+                    </p>
+                </div>
+            </div>
+
+            {% if latest %}
+            <div class="quick-health-card" style="margin-bottom:16px;">
+                <div class="quick-health-row">
+                    <span class="quick-health-key">Health Score</span>
+                    <span class="quick-health-val score">{{ latest.health_score|floatformat:0 }}/100</span>
+                </div>
+                <div class="quick-health-row">
+                    <span class="quick-health-key">Checked On</span>
+                    <span class="quick-health-val">{{ latest.uploaded_at|date:"M d, Y" }}</span>
+                </div>
+            </div>
+
+            <div class="biomarker-list">
+                {% for b in biomarkers %}
+                <div class="biomarker-item" style="padding:11px 13px;">
+                    <div class="biomarker-row" style="margin-bottom:0;">
+                        <span class="biomarker-name" style="font-size:13.5px;">{{ b.name }}</span>
+                        <div class="biomarker-right">
+                            <span class="biomarker-val" style="font-size:13px;">{{ b.value }} {{ b.unit }}</span>
+                            <span class="badge badge-{{ b.badge_class }}">{{ b.status }}</span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="page-subtitle" style="margin-bottom:16px;">Upload a report so AURA can reference your exact biomarkers here.</p>
+            <a href="{% url 'aura_app:upload_report' %}" class="btn btn-primary btn-sm">Upload Report</a>
+            {% endif %}
+        </div>
+
+        <div class="card" style="background:var(--bg-lavender);">
+            <h3 style="margin:0 0 6px;font-size:14.5px;font-weight:700;color:var(--text-primary);">Medical Disclaimer</h3>
+            <p style="margin:0;font-size:12.5px;line-height:1.55;color:var(--text-secondary);">
+                AURA provides educational wellness insights based on your reports and does not replace professional medical diagnosis or treatment.
+            </p>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let failedRequestId = null;
+    let failedRequestMessage = null;
+
+    function appendBubble(role, senderLabel, text) {
+        const chatBox = document.getElementById("chatBox");
+        const bubble = document.createElement("div");
+        bubble.className = "chat-bubble " + role;
+
+        const sender = document.createElement("div");
+        sender.className = "chat-sender";
+        sender.textContent = senderLabel;
+
+        const body = document.createElement("div");
+        body.textContent = text;
+
+        bubble.appendChild(sender);
+        bubble.appendChild(body);
+        chatBox.appendChild(bubble);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return bubble;
+    }
+
+    function quickAsk(text) {
+        const input = document.getElementById("msg");
+        input.value = text;
+        sendMsg();
+    }
+
+    async function sendMsg() {
+        const input = document.getElementById("msg");
+        const sendButton = document.getElementById("sendButton");
+        const msg = input.value.trim();
+        if (!msg || sendButton.disabled) return;
+
+        const userBubble = appendBubble("user", "You", msg);
+        const loadingBubble = appendBubble("ai", "AURA AI Doctor", "Thinking…");
+        input.value = "";
+        sendButton.disabled = true;
+        input.disabled = true;
+        const requestId = failedRequestMessage === msg
+            ? failedRequestId
+            : (window.crypto && crypto.randomUUID
+                ? crypto.randomUUID()
+                : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (char) {
+                    const random = Math.random() * 16 | 0;
+                    return (char === "x" ? random : (random & 0x3 | 0x8)).toString(16);
+                }));
+        const csrfToken = document.querySelector("[name=csrfmiddlewaretoken]").value;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+
+        try {
+            const res = await fetch("{% url 'aura_app:api_chat' %}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ message: msg, request_id: requestId }),
+                signal: controller.signal
+            });
+            const data = await res.json().catch(() => ({}));
+            loadingBubble.remove();
+            if (!res.ok) {
+                userBubble.remove();
+                appendBubble("ai", "AURA AI Doctor", data.error || "AURA could not respond. Please try again.");
+                failedRequestId = requestId;
+                failedRequestMessage = msg;
+                input.value = msg;
+            } else {
+                failedRequestId = null;
+                failedRequestMessage = null;
+                appendBubble("ai", "AURA AI Doctor", data.reply);
+            }
+        } catch (err) {
+            loadingBubble.remove();
+            userBubble.remove();
+            failedRequestId = requestId;
+            failedRequestMessage = msg;
+            input.value = msg;
+            appendBubble(
+                "ai",
+                "AURA AI Doctor",
+                err.name === "AbortError"
+                    ? "The request timed out. Please try again."
+                    : "Network error while contacting AURA. Please try again."
+            );
+        } finally {
+            clearTimeout(timeout);
+            sendButton.disabled = false;
+            input.disabled = false;
+            input.focus();
+        }
+    }
+
+    document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
+</script>
+{% endblock %}

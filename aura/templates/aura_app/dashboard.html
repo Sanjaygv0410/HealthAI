@@ -1,28 +1,275 @@
-{% load static %}
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Dashboard | Aura</title>
-    <link rel="stylesheet" href="{% static 'aura_app/style.css' %}">
-</head>
-<body>
-    <div class="container">
-        <h1>Aura Health Dashboard</h1>
-        <a href="{% url 'aura_app:upload_report' %}" class="btn">Upload Report</a>
-        <a href="{% url 'aura_app:chat' %}" class="btn">Ask AI</a>
+{% extends "aura_app/base.html" %}
 
-        {% if latest %}
-        <h2>Latest Report: {{ latest.file_name }}</h2>
-        <p><strong>Health Score:</strong> {{ latest.health_score }}</p>
-        <ul>
-            {% for k, v in latest.parsed.items %}
-            <li>{{ k }} — {{ v.value }} {{ v.unit }} ({{ v.low }} - {{ v.high }})</li>
-            {% endfor %}
-        </ul>
-        <h3>AI Summary</h3>
-        <pre>{{ latest.ai_summary }}</pre>
+{% block title %}Dashboard — AURA{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<header class="dashboard-hero-header">
+    <h1 class="dashboard-hero-title">Welcome to AURA.</h1>
+    <p class="dashboard-hero-subtitle">Your personalized health insights.</p>
+    <div class="dashboard-hero-cta">
+        <a href="{% url 'aura_app:upload_report' %}" class="btn btn-primary">
+            <i data-lucide="upload"></i>
+            <span>Upload Report</span>
+        </a>
+    </div>
+</header>
+
+<!-- Main Top Section: 65% / 35% -->
+<section class="dashboard-grid-65-35">
+    <!-- Left Column: Overall Health Score -->
+    <div class="card score-card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="heart-pulse"></i>
+                    <span>Overall Health Score</span>
+                </h2>
+                <p class="card-subtitle">
+                    {% if latest %}
+                        Calculated from {{ latest.file_name }} &bull; {{ latest.uploaded_at|date:"M d, Y" }}
+                    {% else %}
+                        Calculated from your uploaded lab reports
+                    {% endif %}
+                </p>
+            </div>
+            {% if latest %}
+            <a href="{% url 'aura_app:report_detail' latest.pk %}" class="btn btn-secondary btn-sm">
+                <span>View Report</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="score-ring-wrap">
+            <div class="score-ring-box">
+                <svg class="score-ring-svg" viewBox="0 0 200 200" aria-label="Overall Health Score">
+                    <circle
+                        class="score-ring-track"
+                        cx="100"
+                        cy="100"
+                        r="{{ ring_radius }}"
+                    ></circle>
+                    <circle
+                        class="score-ring-progress"
+                        cx="100"
+                        cy="100"
+                        r="{{ ring_radius }}"
+                        stroke="{{ status_color }}"
+                        stroke-dasharray="{{ ring_circumference }}"
+                        stroke-dashoffset="{{ ring_offset }}"
+                    ></circle>
+                </svg>
+                <div class="score-ring-center">
+                    <span class="score-ring-number">
+                        {% if score_value is not None %}{{ score_value }}{% else %}—{% endif %}
+                    </span>
+                    <span class="score-ring-denom">out of 100</span>
+                </div>
+            </div>
+
+            <div class="score-status-block">
+                <span class="score-status-pill {{ status_tone }}">{{ status_label }}</span>
+                <p class="score-status-text">{{ status_message }}</p>
+            </div>
+        </div>
+        {% if score_value is not None %}
+        <details style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+            <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--purple);">
+                See score breakdown
+            </summary>
+            <p style="font-size:12px;line-height:1.55;color:var(--text-secondary);">
+                The score uses only extracted values with a unit and a supplied reference range. It is a simple comparison, not a medical assessment.
+                {% if score_excluded_count %}{{ score_excluded_count }} extracted result(s) were left out because they need review or cannot be classified.{% endif %}
+            </p>
+            <ul style="padding-left:18px;font-size:12px;line-height:1.6;">
+                {% for result in scoreable_biomarkers %}
+                <li>{{ result.name }}: {{ result.value }} {{ result.unit }} — {{ result.status|lower }} of supplied range {{ result.ref_text }}</li>
+                {% endfor %}
+            </ul>
+        </details>
         {% endif %}
     </div>
-</body>
-</html>
 
+    <!-- Right Column: Quick Actions -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="zap"></i>
+                    <span>Quick Actions</span>
+                </h2>
+                <p class="card-subtitle">Shortcuts to your daily care tools</p>
+            </div>
+        </div>
+
+        <div class="quick-actions-stack">
+            <a href="{% url 'aura_app:upload_report' %}" class="quick-action-btn">
+                <div class="quick-action-left">
+                    <div class="quick-action-icon">
+                        <i data-lucide="upload"></i>
+                    </div>
+                    <div>
+                        <div class="quick-action-title">Upload Report</div>
+                        <div class="quick-action-desc">Add a new health report.</div>
+                    </div>
+                </div>
+                <span class="quick-action-arrow"><i data-lucide="chevron-right"></i></span>
+            </a>
+
+            <a href="{% url 'aura_app:chat' %}" class="quick-action-btn">
+                <div class="quick-action-left">
+                    <div class="quick-action-icon">
+                        <i data-lucide="stethoscope"></i>
+                    </div>
+                    <div>
+                        <div class="quick-action-title">AI Doctor</div>
+                        <div class="quick-action-desc">Chat with your AI companion.</div>
+                    </div>
+                </div>
+                <span class="quick-action-arrow"><i data-lucide="chevron-right"></i></span>
+            </a>
+
+            <a href="{% url 'aura_app:mood_journal' %}" class="quick-action-btn">
+                <div class="quick-action-left">
+                    <div class="quick-action-icon">
+                        <i data-lucide="smile"></i>
+                    </div>
+                    <div>
+                        <div class="quick-action-title">Log Mood</div>
+                        <div class="quick-action-desc">Track your feelings today.</div>
+                    </div>
+                </div>
+                <span class="quick-action-arrow"><i data-lucide="chevron-right"></i></span>
+            </a>
+
+            <a href="{% url 'aura_app:schedule' %}" class="quick-action-btn">
+                <div class="quick-action-left">
+                    <div class="quick-action-icon">
+                        <i data-lucide="calendar"></i>
+                    </div>
+                    <div>
+                        <div class="quick-action-title">View Schedule</div>
+                        <div class="quick-action-desc">See your daily routine.</div>
+                    </div>
+                </div>
+                <span class="quick-action-arrow"><i data-lucide="chevron-right"></i></span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Bottom Two-Column Section -->
+<section class="dashboard-grid-bottom">
+    <!-- Left: Recent Activity -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="clock"></i>
+                    <span>Recent Activity</span>
+                </h2>
+                <p class="card-subtitle">Reports, analyses, mood check-ins, and today's routine</p>
+            </div>
+        </div>
+
+        {% if activities %}
+        <div class="activity-list">
+            {% for act in activities %}
+            <a href="{{ act.url }}" class="activity-item">
+                <div class="activity-left">
+                    <div class="activity-icon {{ act.tone }}">
+                        <i data-lucide="{{ act.icon }}"></i>
+                    </div>
+                    <div style="min-width:0;">
+                        <div class="activity-title">{{ act.title }}</div>
+                        <div class="activity-summary">{{ act.summary }}</div>
+                    </div>
+                </div>
+                <div class="activity-right">
+                    <span class="badge badge-{{ act.badge_tone }}">{{ act.badge }}</span>
+                    <span class="activity-date">{{ act.date_display }}</span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:26px 16px;">
+            <div class="empty-state-icon"><i data-lucide="inbox"></i></div>
+            <h3>No Recent Activity</h3>
+            <p>Upload a report, log your mood, or add a task to your schedule to see your timeline here.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right: AI Health Insights -->
+    <div class="ai-insights-card">
+        <div class="ai-insights-header">
+            <h2 class="ai-insights-title">
+                <i data-lucide="sparkles"></i>
+                <span>AI Health Insights</span>
+            </h2>
+            <a href="{% url 'aura_app:chat' %}" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#FFFFFF;border-color:rgba(255,255,255,0.28);">
+                <span>Ask AI</span>
+            </a>
+        </div>
+
+        <p id="dashboardInsightOverview" class="ai-insights-overview" aria-live="polite">
+            {% if dashboard_insight_available %}
+                Generating observations from your completed reports…
+            {% elif reports|length < 2 %}
+                Personalized report insights need at least two completed reports with verified results.
+            {% else %}
+                There are not yet two completed reports with verified results to compare.
+            {% endif %}
+        </p>
+
+        <div id="dashboardInsightObservations" class="ai-recs-stack"></div>
+        <form id="dashboardInsightCsrf" style="display:none;">{% csrf_token %}</form>
+        <div id="dashboardInsightStatus" style="font-size:12px;color:var(--text-secondary);margin-top:10px;" aria-live="polite"></div>
+        {% if dashboard_insight_available %}
+        <script>
+            (async function loadDashboardInsights() {
+                const overview = document.getElementById("dashboardInsightOverview");
+                const observations = document.getElementById("dashboardInsightObservations");
+                const status = document.getElementById("dashboardInsightStatus");
+                const csrfToken = document.querySelector("#dashboardInsightCsrf [name=csrfmiddlewaretoken]").value;
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 25000);
+                try {
+                    const response = await fetch("{% url 'aura_app:api_dashboard_insights' %}", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                        body: JSON.stringify({}),
+                        signal: controller.signal
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(data.error || "AI insights are unavailable.");
+                    overview.textContent = data.overview || "No report observation was returned.";
+                    (data.observations || []).forEach((text) => {
+                        const card = document.createElement("div");
+                        card.className = "ai-rec-card";
+                        const icon = document.createElement("div");
+                        icon.className = "ai-rec-icon";
+                        const iconNode = document.createElement("i");
+                        iconNode.setAttribute("data-lucide", "trending-up");
+                        icon.appendChild(iconNode);
+                        const body = document.createElement("span");
+                        body.textContent = text;
+                        card.append(icon, body);
+                        observations.appendChild(card);
+                    });
+                    if (window.lucide) lucide.createIcons();
+                } catch (error) {
+                    status.textContent = error.name === "AbortError"
+                        ? "AI insights timed out. Reload the page to try again."
+                        : error.message;
+                } finally {
+                    clearTimeout(timeout);
+                }
+            })();
+        </script>
+        {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

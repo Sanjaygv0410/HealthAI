@@ -1,0 +1,199 @@
+{% extends "aura_app/base.html" %}
+
+{% block title %}My Schedule — AURA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">My Schedule</h1>
+        <p class="page-subtitle">Manage upcoming checkups, lab tests, medications, and daily wellness reminders.</p>
+    </div>
+    <div class="header-actions">
+        <span class="badge badge-purple" style="padding:8px 14px;font-size:13px;">{{ pending_count }} Upcoming</span>
+        <span class="badge badge-success" style="padding:8px 14px;font-size:13px;">{{ completed_count }} Completed</span>
+    </div>
+</div>
+
+<section class="grid-sidebar-right">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="calendar-check"></i>
+                    <span>Care Timeline</span>
+                </h2>
+                <p class="card-subtitle">Check off items as you complete them</p>
+            </div>
+        </div>
+
+        {% if items %}
+        <div class="schedule-list">
+            {% for item in items %}
+            <div id="item-{{ item.pk }}" class="schedule-item {% if item.completed %}is-done{% endif %} {% if highlight_id == item.pk %}highlight-item{% endif %}">
+                <div class="schedule-left">
+                    <form method="post" action="{% url 'aura_app:toggle_schedule' item.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-secondary btn-sm" title="Toggle completion" style="padding:7px 9px;">
+                            {% if item.completed %}
+                                <i data-lucide="check-square" style="color:var(--success);"></i>
+                            {% else %}
+                                <i data-lucide="square" style="color:var(--purple);"></i>
+                            {% endif %}
+                        </button>
+                    </form>
+                    <div>
+                        <div class="schedule-title">{{ item.title }}</div>
+                        <div class="schedule-meta">
+                            <span class="badge badge-purple">{{ item.get_category_display }}</span>
+                            <span><i data-lucide="calendar" style="width:13px;height:13px;vertical-align:-2px;"></i> {{ item.scheduled_date|date:"M d, Y" }}</span>
+                            {% if item.scheduled_time %}
+                            <span><i data-lucide="clock" style="width:13px;height:13px;vertical-align:-2px;"></i> {{ item.scheduled_time|time:"g:i A" }}</span>
+                            {% endif %}
+                        </div>
+                        {% if item.notes %}
+                        <div style="font-size:13px;color:var(--text-secondary);margin-top:6px;">{{ item.notes }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="schedule-actions">
+                    <form method="post" action="{% url 'aura_app:delete_schedule' item.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger-ghost" title="Remove">
+                            <i data-lucide="trash-2"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state-icon"><i data-lucide="calendar-plus"></i></div>
+            <h3>No Scheduled Items</h3>
+            <p>Add your next doctor visit, lab follow-up, or supplement reminder using the form.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="plus-circle"></i>
+                    <span>Add Reminder</span>
+                </h2>
+                <p class="card-subtitle">Create a new health or wellness event</p>
+            </div>
+        </div>
+
+        <form method="post" class="form-stack">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="form-group">
+                <label class="form-label" for="{{ form.title.id_for_label }}">Title</label>
+                {{ form.title }}
+                {% if form.title.errors %}<div class="form-errors">{{ form.title.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="{{ form.category.id_for_label }}">Category</label>
+                {{ form.category }}
+                {% if form.category.errors %}<div class="form-errors">{{ form.category.errors }}</div>{% endif %}
+            </div>
+            <div class="grid-equal" style="gap:12px;margin-bottom:0;">
+                <div class="form-group">
+                    <label class="form-label" for="{{ form.scheduled_date.id_for_label }}">Date</label>
+                    {{ form.scheduled_date }}
+                    {% if form.scheduled_date.errors %}<div class="form-errors">{{ form.scheduled_date.errors }}</div>{% endif %}
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="{{ form.scheduled_time.id_for_label }}">Time</label>
+                    {{ form.scheduled_time }}
+                    {% if form.scheduled_time.errors %}<div class="form-errors">{{ form.scheduled_time.errors }}</div>{% endif %}
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="{{ form.notes.id_for_label }}">Notes</label>
+                {{ form.notes }}
+                {% if form.notes.errors %}<div class="form-errors">{{ form.notes.errors }}</div>{% endif %}
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">
+                <i data-lucide="calendar-plus"></i>
+                <span>Add to Schedule</span>
+            </button>
+        </form>
+
+        <div style="border-top:1px solid var(--border-color);margin-top:22px;padding-top:18px;">
+            <h3 style="margin:0 0 6px;font-size:15px;font-weight:700;">Weekly Wellness Suggestions</h3>
+            <p class="card-subtitle">Generate seven general suggestions using your recorded wellness history. Review each and add suitable items yourself.</p>
+            <button id="generateRoutineButton" type="button" class="btn btn-secondary btn-sm">
+                <i data-lucide="sparkles"></i>
+                <span>Generate Weekly Routine</span>
+            </button>
+            <div id="routineStatus" style="font-size:12px;color:var(--text-secondary);margin-top:10px;" aria-live="polite"></div>
+            <div id="routineSuggestions" class="ai-recs-stack" style="margin-top:12px;"></div>
+            <form id="routineCsrf" style="display:none;">{% csrf_token %}</form>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const routineButton = document.getElementById("generateRoutineButton");
+    routineButton.addEventListener("click", async function () {
+        const status = document.getElementById("routineStatus");
+        const suggestions = document.getElementById("routineSuggestions");
+        routineButton.disabled = true;
+        status.textContent = "Generating suggestions…";
+        suggestions.replaceChildren();
+        const csrfToken = document.querySelector("#routineCsrf [name=csrfmiddlewaretoken]").value;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+        try {
+            const response = await fetch("{% url 'aura_app:api_weekly_routine' %}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({}),
+                signal: controller.signal
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || "Unable to generate a wellness routine.");
+            data.days.forEach((day, index) => {
+                const card = document.createElement("div");
+                card.className = "ai-rec-card";
+                card.style.display = "block";
+                const title = document.createElement("strong");
+                title.textContent = day.day;
+                const details = document.createElement("p");
+                details.style.cssText = "margin:6px 0 10px;font-size:13px;line-height:1.5;";
+                details.textContent = `Activity: ${day.activity} Habit: ${day.habit} Sleep: ${day.sleep} Rest: ${day.recovery}`;
+                const useButton = document.createElement("button");
+                useButton.type = "button";
+                useButton.className = "btn btn-secondary btn-sm";
+                useButton.textContent = "Review in reminder form";
+                useButton.addEventListener("click", function () {
+                    document.getElementById("id_title").value = day.activity;
+                    document.getElementById("id_category").value = "wellness";
+                    const date = new Date();
+                    date.setDate(date.getDate() + index);
+                    document.getElementById("id_scheduled_date").value =
+                        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+                    document.getElementById("id_notes").value =
+                        `Habit: ${day.habit}\nSleep: ${day.sleep}\nRest and recovery: ${day.recovery}`;
+                    document.getElementById("id_title").focus();
+                });
+                card.append(title, details, useButton);
+                suggestions.appendChild(card);
+            });
+            status.textContent = "Review the suggestions; none have been added to your schedule.";
+        } catch (error) {
+            status.textContent = error.name === "AbortError"
+                ? "Routine generation timed out. Please try again."
+                : error.message;
+        } finally {
+            clearTimeout(timeout);
+            routineButton.disabled = false;
+        }
+    });
+</script>
+{% endblock %}

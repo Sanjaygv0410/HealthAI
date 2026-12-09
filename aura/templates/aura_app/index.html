@@ -1,22 +1,34 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Your Health Reports</title>
-    <link rel="stylesheet" href="{% static 'aura/style.css' %}">
-</head>
-<body>
-    <div class="container">
-        <h1>Welcome, {{ user.username }}</h1>
-        <h2>Your Uploaded Reports</h2>
-        <ul>
-            {% for report in reports %}
-                <li><strong>{{ report.title }}</strong> - {{ report.description }}</li>
-            {% empty %}
-                <li>No reports yet.</li>
-            {% endfor %}
-        </ul>
-        <a href="{% url 'upload_report' %}">Upload New Report</a>
+{% extends "aura_app/base.html" %}
+
+{% block title %}Your Health Reports — AURA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Welcome, {% if user.is_authenticated %}{{ user.username }}{% else %}Guest{% endif %}</h1>
+        <p class="page-subtitle">Your uploaded health reports</p>
     </div>
-</body>
-</html>
+    <div class="header-actions">
+        <a href="{% url 'aura_app:upload_report' %}" class="btn btn-primary">
+            <i data-lucide="upload"></i>
+            <span>Upload New Report</span>
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <ul class="summary-list">
+        {% for report in reports %}
+        <li class="summary-item">
+            <i data-lucide="file-text"></i>
+            <span><strong>{{ report.title }}</strong> — {{ report.description }}</span>
+        </li>
+        {% empty %}
+        <li class="summary-item">
+            <i data-lucide="info"></i>
+            <span>No reports yet.</span>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

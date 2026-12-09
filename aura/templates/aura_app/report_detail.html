@@ -1,0 +1,269 @@
+{% extends "aura_app/base.html" %}
+
+{% block title %}{{ report.title }} — AURA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ report.title }}</h1>
+        <p class="page-subtitle">
+            {{ report.file_name }} &bull; Uploaded {{ report.uploaded_at|date:"M d, Y • g:i A" }}
+            {% if report_date %} &bull; Report Date: {{ report_date }}{% endif %}
+        </p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'aura_app:dashboard' %}" class="btn btn-secondary">
+            <i data-lucide="arrow-left"></i>
+            <span>Back to Dashboard</span>
+        </a>
+        {% if report.file %}
+        <a href="{{ report.file.url }}" target="_blank" rel="noopener" class="btn btn-secondary">
+            <i data-lucide="external-link"></i>
+            <span>Open File</span>
+        </a>
+        {% endif %}
+        <a href="{% url 'aura_app:chat' %}" class="btn btn-primary">
+            <i data-lucide="stethoscope"></i>
+            <span>Discuss with AI Doctor</span>
+        </a>
+    </div>
+</div>
+
+{% if report.description %}
+<div class="card" style="margin-bottom:22px;">
+    <div style="font-size:13px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Notes</div>
+    <p style="margin:0;font-size:14.5px;line-height:1.55;">{{ report.description }}</p>
+</div>
+{% endif %}
+
+{% if report.extraction_error or report.extraction_warnings %}
+<div class="card" style="margin-bottom:22px;border-color:{% if report.extraction_status == 'failed' %}#F7C4C8{% else %}#F9DFB5{% endif %};background:{% if report.extraction_status == 'failed' %}var(--danger-soft){% else %}var(--warning-soft){% endif %};">
+    <div class="card-header" style="margin-bottom:10px;">
+        <h2 class="card-title" style="color:{% if report.extraction_status == 'failed' %}var(--danger){% else %}#B97214{% endif %};">
+            <i data-lucide="alert-triangle" style="color:inherit;"></i>
+            <span>{% if report.extraction_status == 'failed' %}Extraction Failed{% else %}Extraction Warnings &amp; Review Notes{% endif %}</span>
+        </h2>
+        <span class="badge {% if report.extraction_status == 'failed' %}badge-danger{% else %}badge-warning{% endif %}">
+            {{ report.get_extraction_status_display }}
+        </span>
+    </div>
+    {% if report.extraction_error %}
+    <p style="margin:0 0 8px;font-size:14px;font-weight:600;color:var(--danger);">{{ report.extraction_error }}</p>
+    {% endif %}
+    {% if report.extraction_warnings %}
+    <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.55;color:var(--text-primary);">
+        {% for w in report.extraction_warnings %}
+        <li>{{ w }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>
+{% endif %}
+
+<section class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="microscope"></i>
+                    <span>Extracted Laboratory Parameters</span>
+                </h2>
+                <p class="card-subtitle">
+                    Source: {{ report.file_name }}
+                    {% if report.extraction_method %} &bull; Method: {{ report.extraction_method }}{% endif %}
+                    {% if report.processed_at %} &bull; Processed {{ report.processed_at|date:"M d, Y g:i A" }}{% endif %}
+                </p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                {% if report.extraction_status == 'completed' %}
+                    <span class="badge badge-success">Completed</span>
+                    {% if report.health_score > 0 %}
+                    <span class="badge badge-purple">Reference score: {{ report.health_score|floatformat:0 }}/100</span>
+                    {% endif %}
+                {% elif report.extraction_status == 'needs_review' %}
+                    <span class="badge badge-warning">Needs Review</span>
+                    {% if report.health_score > 0 %}
+                    <span class="badge badge-purple">Partial score: {{ report.health_score|floatformat:0 }}/100</span>
+                    {% endif %}
+                {% elif report.extraction_status == 'failed' %}
+                    <span class="badge badge-danger">Failed</span>
+                {% else %}
+                    <span class="badge badge-purple">{{ report.get_extraction_status_display }}</span>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if report.health_score > 0 %}
+        <details style="margin:0 0 16px;border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
+            <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--purple);">
+                View score details ({{ scoreable_biomarkers|length }} result(s) included)
+            </summary>
+            <p style="font-size:12px;line-height:1.55;color:var(--text-secondary);">
+                This reference-range estimate uses only values with a unit and a supplied range. It is not a medical assessment.
+                {% if score_excluded_count %}{{ score_excluded_count }} extracted result(s) are excluded pending review or classification.{% endif %}
+            </p>
+        </details>
+        {% endif %}
+
+        {% if biomarkers %}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;" role="group" aria-label="Filter extracted results">
+            <button type="button" class="btn btn-secondary btn-sm biomarker-filter" data-filter="all" aria-pressed="true">All results</button>
+            <button type="button" class="btn btn-secondary btn-sm biomarker-filter" data-filter="outside" aria-pressed="false">Outside range</button>
+            <button type="button" class="btn btn-secondary btn-sm biomarker-filter" data-filter="review" aria-pressed="false">Needs review</button>
+            <span id="biomarkerFilterStatus" class="card-subtitle" aria-live="polite" style="align-self:center;"></span>
+        </div>
+        <div class="table-wrap">
+            <table class="aura-table">
+                <thead>
+                    <tr>
+                        <th>Parameter</th>
+                        <th>Value &amp; Unit</th>
+                        <th>Reference Range</th>
+                        <th>Range Flag</th>
+                        <th>Page</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in biomarkers %}
+                    <tr class="biomarker-row" data-flag="{{ b.status|lower }}" data-review="{{ b.needs_review|yesno:'true,false' }}">
+                        <td>
+                            <div style="font-weight:700;">{{ b.name }}</div>
+                            {% if b.needs_review %}
+                            <span class="badge badge-warning" style="margin-top:4px;">Needs Review</span>
+                            {% endif %}
+
+                        </td>
+                        <td style="font-weight:700;">
+                            {% if b.value is not None %}
+                                {{ b.value|floatformat:"-2" }}{% if b.unit %} {{ b.unit }}{% else %} <span style="color:var(--text-secondary);font-weight:500;">(no unit)</span>{% endif %}
+                            {% else %}
+                                <span style="color:var(--text-secondary);font-weight:500;">Not extracted</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if b.ref_text %}
+                                {{ b.ref_text }}{% if b.unit %} {{ b.unit }}{% endif %}
+                            {% else %}
+                                <span style="color:var(--text-secondary);">Not provided</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ b.badge_class }}">{{ b.status }}</span>
+                        </td>
+                        <td>
+                            {% if b.page %}p. {{ b.page }}{% else %}—{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:28px 16px;">
+            <div class="empty-state-icon"><i data-lucide="file-warning"></i></div>
+            <h3>No Laboratory Parameters Extracted</h3>
+            <p>
+                {% if report.extraction_error %}
+                    {{ report.extraction_error }}
+                {% else %}
+                    No verifiable laboratory parameters could be extracted from this document.
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="ai-insights-card" style="align-self:start;">
+        <div class="ai-insights-header">
+            <h2 class="ai-insights-title">
+                <i data-lucide="sparkles"></i>
+                <span>AI Report Explanation</span>
+            </h2>
+        </div>
+        <div class="ai-recs-stack">
+            {% if report.ai_summary.overview %}
+            <div class="ai-rec-card">
+                <div class="ai-rec-icon">
+                    <i data-lucide="info"></i>
+                </div>
+                <span><strong>AI-generated explanation:</strong> {{ report.ai_summary.overview }}</span>
+            </div>
+            {% for test in report.ai_summary.tests %}
+            <div class="ai-rec-card">
+                <div class="ai-rec-icon"><i data-lucide="flask-conical"></i></div>
+                <span><strong>{{ test.name }}:</strong> {{ test.explanation }}</span>
+            </div>
+            {% endfor %}
+            {% for result in report.ai_summary.outside_range %}
+            <div class="ai-rec-card">
+                <div class="ai-rec-icon"><i data-lucide="alert-triangle"></i></div>
+                <span><strong>Extracted range comparison:</strong> {{ result }}</span>
+            </div>
+            {% endfor %}
+            {% for result in report.ai_summary.unclassified %}
+            <div class="ai-rec-card">
+                <div class="ai-rec-icon"><i data-lucide="help-circle"></i></div>
+                <span><strong>Unclassified extracted parameter:</strong> {{ result }}</span>
+            </div>
+            {% endfor %}
+            {% for item in report.ai_summary.discuss_with_professional %}
+            <div class="ai-rec-card">
+                <div class="ai-rec-icon"><i data-lucide="message-circle"></i></div>
+                <span>Consider discussing with a healthcare professional: {{ item }}</span>
+            </div>
+            {% endfor %}
+            {% elif report.extraction_status == 'needs_review' %}
+            <div class="ai-rec-card">
+                <div class="ai-rec-icon"><i data-lucide="info"></i></div>
+                <span>Some extracted fields are incomplete or uncertain. A confident AI explanation is withheld until the report is fully verified.</span>
+            </div>
+            {% elif report.extraction_status == 'completed' %}
+            <div class="ai-rec-card">
+                <div class="ai-rec-icon"><i data-lucide="info"></i></div>
+                <span>No AI explanation has been generated yet. Extracted values above are report facts; explanations will be clearly identified as AI-generated.</span>
+            </div>
+            {% else %}
+            <div class="ai-rec-card">
+                <div class="ai-rec-icon"><i data-lucide="info"></i></div>
+                <span>No AI explanation is available because this report did not produce a successfully verified extraction.</span>
+            </div>
+            {% endif %}
+        </div>
+        {% if report.extraction_status == 'completed' %}
+        <form method="post" action="{% url 'aura_app:report_summary' report.pk %}" style="margin-top:16px;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary btn-sm">
+                <i data-lucide="refresh-cw"></i>
+                <span>{% if report.ai_summary.overview %}Regenerate Explanation{% else %}Generate Explanation{% endif %}</span>
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const filterButtons = document.querySelectorAll(".biomarker-filter");
+    const biomarkerRows = document.querySelectorAll(".biomarker-row");
+    const filterStatus = document.getElementById("biomarkerFilterStatus");
+
+    filterButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+            const filter = button.dataset.filter;
+            let visibleCount = 0;
+            biomarkerRows.forEach((row) => {
+                const outsideRange = row.dataset.flag === "low" || row.dataset.flag === "high";
+                const needsReview = row.dataset.review === "true";
+                const visible = filter === "all"
+                    || (filter === "outside" && outsideRange)
+                    || (filter === "review" && needsReview);
+                row.hidden = !visible;
+                if (visible) visibleCount += 1;
+            });
+            filterButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+            filterStatus.textContent = `${visibleCount} result(s) shown`;
+        });
+    });
+</script>
+{% endblock %}

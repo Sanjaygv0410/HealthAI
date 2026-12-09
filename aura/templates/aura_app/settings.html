@@ -1,0 +1,82 @@
+{% extends "aura_app/base.html" %}
+
+{% block title %}User Profile &amp; Settings — AURA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">User Profile &amp; Settings</h1>
+        <p class="page-subtitle">Manage your AURA profile, account details, and health tracking preferences.</p>
+    </div>
+    <div class="header-actions">
+        <a href="/admin/" class="btn btn-secondary">
+            <i data-lucide="shield"></i>
+            <span>Open Django Admin</span>
+        </a>
+    </div>
+</div>
+
+<section class="grid-equal">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i data-lucide="user-circle-2"></i>
+                <span>Account Overview</span>
+            </h2>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
+            <div class="profile-avatar" style="width:58px;height:58px;font-size:20px;">
+                {% if request.user.is_authenticated %}
+                    {{ request.user.username|slice:":1"|upper }}
+                {% else %}
+                    <i data-lucide="user" style="width:24px;height:24px;"></i>
+                {% endif %}
+            </div>
+            <div>
+                <div style="font-size:18px;font-weight:700;">
+                    {% if request.user.is_authenticated %}{{ request.user.username }}{% else %}Guest Health Profile{% endif %}
+                </div>
+                <div style="font-size:13.5px;color:var(--text-secondary);">
+                    {% if request.user.is_authenticated and request.user.email %}{{ request.user.email }}{% else %}Active AURA Companion Workspace{% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="quick-health-card">
+            <div class="quick-health-row">
+                <span class="quick-health-key">Current Health Score</span>
+                <span class="quick-health-val score">{{ sidebar_health_score }}</span>
+            </div>
+            <div class="quick-health-row">
+                <span class="quick-health-key">Last Checkup</span>
+                <span class="quick-health-val">{{ sidebar_last_checkup }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i data-lucide="database"></i>
+                <span>Health Data Summary</span>
+            </h2>
+        </div>
+
+        <div class="summary-list">
+            <div class="summary-item" style="justify-content:space-between;">
+                <span>Uploaded Lab Reports</span>
+                <strong>{{ total_reports }}</strong>
+            </div>
+            <div class="summary-item" style="justify-content:space-between;">
+                <span>Scheduled Care Events</span>
+                <strong>{{ total_schedule }}</strong>
+            </div>
+            <div class="summary-item" style="justify-content:space-between;">
+                <span>Mood Journal Check-ins</span>
+                <strong>{{ total_moods }}</strong>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

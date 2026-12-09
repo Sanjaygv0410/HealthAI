@@ -1,0 +1,226 @@
+{% extends "aura_app/base.html" %}
+
+{% block title %}Mood Journal — AURA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Mood Journal</h1>
+        <p class="page-subtitle">Log your daily mood, energy levels, and sleep quality to uncover holistic health patterns.</p>
+    </div>
+    <div class="header-actions">
+        <span class="badge badge-purple" style="padding:8px 14px;font-size:13px;">Avg Energy: {{ avg_energy }}/5</span>
+        <span class="badge badge-success" style="padding:8px 14px;font-size:13px;">Avg Sleep: {{ avg_sleep }}h</span>
+    </div>
+</div>
+
+<section class="grid-sidebar-right">
+    <div style="display:flex;flex-direction:column;gap:22px;">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i data-lucide="line-chart"></i>
+                        <span>Energy &amp; Sleep Overview</span>
+                    </h2>
+                    <p class="card-subtitle">Recent check-in trends</p>
+                </div>
+            </div>
+            <div style="height:220px;position:relative;">
+                <canvas id="moodChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i data-lucide="book-heart"></i>
+                        <span>Journal Entries</span>
+                    </h2>
+                    <p class="card-subtitle">Your recent reflections and wellness logs</p>
+                </div>
+            </div>
+
+            {% if entries %}
+            <div class="mood-list">
+                {% for entry in entries %}
+                <div id="entry-{{ entry.pk }}" class="mood-card-item {% if highlight_id == entry.pk %}highlight-item{% endif %}">
+                    <div class="mood-top">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            {% if entry.mood == 'great' or entry.mood == 'good' %}
+                                <span class="badge badge-success">{{ entry.get_mood_display }}</span>
+                            {% elif entry.mood == 'neutral' %}
+                                <span class="badge badge-purple">{{ entry.get_mood_display }}</span>
+                            {% elif entry.mood == 'low' %}
+                                <span class="badge badge-warning">{{ entry.get_mood_display }}</span>
+                            {% else %}
+                                <span class="badge badge-danger">{{ entry.get_mood_display }}</span>
+                            {% endif %}
+                            <span class="badge badge-purple">Energy {{ entry.energy_level }}/5</span>
+                            <span class="badge badge-purple">Sleep {{ entry.sleep_hours }}h</span>
+                        </div>
+                        <span style="font-size:12px;color:var(--text-secondary);">{{ entry.created_at|date:"M d, Y • g:i A" }}</span>
+                    </div>
+                    {% if entry.notes %}
+                    <p style="margin:0;font-size:14px;line-height:1.5;color:var(--text-primary);">{{ entry.notes }}</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-state-icon"><i data-lucide="smile-plus"></i></div>
+                <h3>Start Your Mood Journal</h3>
+                <p>Log how you're feeling today to build a personalized mind-body timeline.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:22px;align-self:start;">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="sparkles"></i>
+                    <span>Supportive Mood Observation</span>
+                </h2>
+                <p class="card-subtitle">A non-clinical reflection based on your saved mood, energy, and sleep entries</p>
+            </div>
+        </div>
+        <button id="analyzeMoodButton" type="button" class="btn btn-secondary btn-sm">Analyze Recent Entries</button>
+        <p id="moodAnalysisResult" style="font-size:13px;line-height:1.55;color:var(--text-secondary);margin:12px 0 0;" aria-live="polite"></p>
+        <form id="moodAnalysisCsrf" style="display:none;">{% csrf_token %}</form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="pen-line"></i>
+                    <span>Daily Check-In</span>
+                </h2>
+                <p class="card-subtitle">Record today's mood, energy, and sleep</p>
+            </div>
+        </div>
+
+        <form method="post" class="form-stack">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="form-group">
+                <label class="form-label" for="{{ form.mood.id_for_label }}">How are you feeling?</label>
+                {{ form.mood }}
+                {% if form.mood.errors %}<div class="form-errors">{{ form.mood.errors }}</div>{% endif %}
+            </div>
+            <div class="grid-equal" style="gap:12px;margin-bottom:0;">
+                <div class="form-group">
+                    <label class="form-label" for="{{ form.energy_level.id_for_label }}">Energy (1–5)</label>
+                    {{ form.energy_level }}
+                    {% if form.energy_level.errors %}<div class="form-errors">{{ form.energy_level.errors }}</div>{% endif %}
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="{{ form.sleep_hours.id_for_label }}">Sleep (hours)</label>
+                    {{ form.sleep_hours }}
+                    {% if form.sleep_hours.errors %}<div class="form-errors">{{ form.sleep_hours.errors }}</div>{% endif %}
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="{{ form.notes.id_for_label }}">Reflection Notes</label>
+                {{ form.notes }}
+                {% if form.notes.errors %}<div class="form-errors">{{ form.notes.errors }}</div>{% endif %}
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">
+                <i data-lucide="sparkles"></i>
+                <span>Save Mood Entry</span>
+            </button>
+        </form>
+    </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const moodLabels = {{ energy_labels_json|safe }};
+    const energyVals = {{ energy_values_json|safe }};
+    const sleepVals = {{ sleep_values_json|safe }};
+    const moodCtx = document.getElementById('moodChart');
+    if (moodCtx && window.Chart) {
+        new Chart(moodCtx, {
+            type: 'line',
+            data: {
+                labels: moodLabels.length ? moodLabels : ['Today'],
+                datasets: [
+                    {
+                        label: 'Energy (1-5)',
+                        data: energyVals.length ? energyVals : [0],
+                        borderColor: '#A64DFF',
+                        backgroundColor: 'rgba(166, 77, 255, 0.14)',
+                        borderWidth: 3,
+                        tension: 0.35,
+                        fill: true
+                    },
+                    {
+                        label: 'Sleep (hrs)',
+                        data: sleepVals.length ? sleepVals : [0],
+                        borderColor: '#625CF5',
+                        borderDash: [5, 4],
+                        borderWidth: 2,
+                        tension: 0.35,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { font: { family: 'Inter' }, color: '#292929' }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#F1EBFC' },
+                        ticks: { color: '#777777', font: { family: 'Inter' } }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#777777', font: { family: 'Inter' } }
+                    }
+                }
+            }
+        });
+    }
+
+    document.getElementById("analyzeMoodButton").addEventListener("click", async function () {
+        const button = this;
+        const result = document.getElementById("moodAnalysisResult");
+        button.disabled = true;
+        result.textContent = "Reviewing your saved entries…";
+        const csrfToken = document.querySelector("#moodAnalysisCsrf [name=csrfmiddlewaretoken]").value;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+        try {
+            const response = await fetch("{% url 'aura_app:api_mood_analysis' %}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({}),
+                signal: controller.signal
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || "Unable to analyze mood entries.");
+            result.textContent = data.analysis;
+        } catch (error) {
+            result.textContent = error.name === "AbortError"
+                ? "Mood analysis timed out. Please try again."
+                : error.message;
+        } finally {
+            clearTimeout(timeout);
+            button.disabled = false;
+        }
+    });
+</script>
+{% endblock %}

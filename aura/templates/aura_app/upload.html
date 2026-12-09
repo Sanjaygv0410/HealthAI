@@ -1,18 +1,138 @@
-{% load static %}
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Upload Report | Aura</title>
-    <link rel="stylesheet" href="{% static 'aura_app/style.css' %}">
-</head>
-<body>
-    <div class="container">
-        <h1>Upload New Report</h1>
-        <form method="post" enctype="multipart/form-data">
+{% extends "aura_app/base.html" %}
+
+{% block title %}Upload Report — AURA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Upload Health Report</h1>
+        <p class="page-subtitle">Upload blood work, lab PDFs, or scan images for instant biomarker extraction and AI insights.</p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'aura_app:dashboard' %}" class="btn btn-secondary">
+            <i data-lucide="arrow-left"></i>
+            <span>Back to Dashboard</span>
+        </a>
+    </div>
+</div>
+
+<section class="grid-sidebar-right">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">
+                    <i data-lucide="upload-cloud"></i>
+                    <span>Report Details &amp; File</span>
+                </h2>
+                <p class="card-subtitle">Supported formats: PDF, PNG, JPG, JPEG</p>
+            </div>
+        </div>
+
+        <form method="post" enctype="multipart/form-data" class="form-stack">
             {% csrf_token %}
-            {{ form.as_p }}
-            <button type="submit" class="btn">Upload</button>
+
+            {% if form.non_field_errors %}
+            <div class="form-errors">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="form-group">
+                <label class="form-label" for="{{ form.title.id_for_label }}">Report Title</label>
+                {{ form.title }}
+                {% if form.title.errors %}
+                <div class="form-errors">{{ form.title.errors }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="{{ form.description.id_for_label }}">Clinical Notes (Optional)</label>
+                {{ form.description }}
+                {% if form.description.errors %}
+                <div class="form-errors">{{ form.description.errors }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="{{ form.file.id_for_label }}">Lab Report File</label>
+                <div class="dropzone" id="dropzone">
+                    <div class="dropzone-icon">
+                        <i data-lucide="file-up"></i>
+                    </div>
+                    <div class="dropzone-title">Click to browse or drag &amp; drop</div>
+                    <div class="dropzone-sub">PDF, PNG, JPG or JPEG lab documents</div>
+                    <div class="dropzone-selected" id="selectedFileName"></div>
+                    {{ form.file }}
+                </div>
+                {% if form.file.errors %}
+                <div class="form-errors">{{ form.file.errors }}</div>
+                {% endif %}
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:6px;">
+                <a href="{% url 'aura_app:dashboard' %}" class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i data-lucide="sparkles"></i>
+                    <span>Analyze &amp; Save Report</span>
+                </button>
+            </div>
         </form>
     </div>
-</body>
-</html>
+
+    <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i data-lucide="wand-2"></i>
+                    <span>How AURA Works</span>
+                </h2>
+            </div>
+            <ul class="summary-list">
+                <li class="summary-item">
+                    <i data-lucide="scan-line"></i>
+                    <span><strong>1. Smart Extraction:</strong> AURA parses key metrics like Hemoglobin, Vitamin D, Cholesterol, and Fasting Glucose.</span>
+                </li>
+                <li class="summary-item">
+                    <i data-lucide="gauge"></i>
+                    <span><strong>2. Health Score:</strong> Deviations from clinical reference ranges automatically update your 0–100 Health Score.</span>
+                </li>
+                <li class="summary-item">
+                    <i data-lucide="message-square-heart"></i>
+                    <span><strong>3. AI Doctor Context:</strong> Ask follow-up questions immediately in AI Doctor using your uploaded results.</span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card" style="background:var(--bg-lavender);">
+            <h3 style="margin:0 0 8px;font-size:15px;font-weight:700;color:var(--indigo);">Phase 2 Extraction Pipeline</h3>
+            <p style="margin:0;font-size:13.5px;line-height:1.55;color:var(--text-secondary);">
+                Digital PDFs are parsed locally via <code>pypdf</code>. Scanned PDFs and images (PNG, JPG, JPEG, up to 10 MB) are routed to <strong>Gemini Vision</strong> when <code>GEMINI_API_KEY</code> is configured.
+            </p>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const fileInput = document.querySelector('#dropzone input[type="file"]');
+    const fileNameEl = document.getElementById('selectedFileName');
+    const dropzone = document.getElementById('dropzone');
+
+    if (fileInput && fileNameEl) {
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files && fileInput.files.length > 0) {
+                fileNameEl.textContent = 'Selected: ' + fileInput.files[0].name;
+            } else {
+                fileNameEl.textContent = '';
+            }
+        });
+    }
+    if (dropzone) {
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragover');
+        });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+        dropzone.addEventListener('drop', () => dropzone.classList.remove('dragover'));
+    }
+</script>
+{% endblock %}

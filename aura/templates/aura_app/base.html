@@ -1,39 +1,154 @@
-<!doctype html>
+{% load static %}
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>AURA — Intelligent Health Companion</title>
-
-  <!-- Tailwind CDN for hackathon/dev -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-  <style>
-    .glass { background: rgba(255,255,255,0.8); backdrop-filter: blur(6px); }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AURA — Your AI Health Companion{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'aura/style.css' %}">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-screen bg-gradient-to-br from-pink-100 via-sky-100 to-lime-100 p-6">
-  <div class="max-w-6xl mx-auto">
-    <header class="flex items-center justify-between mb-6">
-      <div>
-        <h1 class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-sky-600">AURA</h1>
-        <p class="text-sm text-slate-600">Your intelligent health companion — demo</p>
-      </div>
-      <nav class="flex gap-3">
-        <a href="{% url 'aura_app:dashboard' %}" class="px-3 py-2 rounded-lg bg-gradient-to-r from-pink-300 to-purple-300 text-white font-semibold">Dashboard</a>
-        <a href="{% url 'aura_app:upload' %}" class="px-3 py-2 rounded-lg bg-gradient-to-r from-sky-300 to-cyan-300 text-white font-semibold">Upload</a>
-        <a href="{% url 'aura_app:chat' %}" class="px-3 py-2 rounded-lg bg-gradient-to-r from-orange-300 to-amber-300 text-white font-semibold">Chat</a>
-      </nav>
-    </header>
+<body>
+    <div class="app-shell">
+        <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
 
-    <main>
-      {% block content %}{% endblock %}
-    </main>
+        <!-- Fixed Left Sidebar -->
+        <aside id="appSidebar" class="sidebar" aria-label="Primary Navigation">
+            <div class="sidebar-top">
+                <!-- Brand -->
+                <a href="{% url 'aura_app:dashboard' %}" class="brand">
+                    <div class="brand-logo">
+                        <i data-lucide="sparkles"></i>
+                    </div>
+                    <div class="brand-text">
+                        <span class="brand-title">AURA</span>
+                        <span class="brand-subtitle">Your AI Health Companion</span>
+                    </div>
+                </a>
 
-    <footer class="mt-8 text-center text-slate-500 text-sm">© 2025 AURA — Hackathon prototype</footer>
-  </div>
+                <!-- Navigation -->
+                <div>
+                    <div class="sidebar-label">NAVIGATION</div>
+                    <nav class="nav-list">
+                        <a href="{% url 'aura_app:dashboard' %}" class="nav-item {% if active_nav == 'dashboard' %}active{% endif %}">
+                            <i data-lucide="layout-dashboard"></i>
+                            <span>Dashboard</span>
+                        </a>
+                        <a href="{% url 'aura_app:upload_report' %}" class="nav-item {% if active_nav == 'upload' %}active{% endif %}">
+                            <i data-lucide="upload"></i>
+                            <span>Upload Report</span>
+                        </a>
+                        <a href="{% url 'aura_app:chat' %}" class="nav-item {% if active_nav == 'chat' %}active{% endif %}">
+                            <i data-lucide="stethoscope"></i>
+                            <span>AI Doctor</span>
+                        </a>
+                        <a href="{% url 'aura_app:schedule' %}" class="nav-item {% if active_nav == 'schedule' %}active{% endif %}">
+                            <i data-lucide="calendar"></i>
+                            <span>My Schedule</span>
+                        </a>
+                        <a href="{% url 'aura_app:mood_journal' %}" class="nav-item {% if active_nav == 'mood' %}active{% endif %}">
+                            <i data-lucide="smile"></i>
+                            <span>Mood Journal</span>
+                        </a>
+                    </nav>
+                </div>
+
+                <!-- Quick Health Card -->
+                <div class="quick-health-section">
+                    <div class="sidebar-label">QUICK HEALTH</div>
+                    <div class="quick-health-card">
+                        <div class="quick-health-row">
+                            <span class="quick-health-key">Health Score</span>
+                            <span class="quick-health-val score">{{ sidebar_health_score }}</span>
+                        </div>
+                        <div class="quick-health-row">
+                            <span class="quick-health-key">Last Checkup</span>
+                            <span class="quick-health-val">{{ sidebar_last_checkup }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Profile -->
+            <div class="sidebar-bottom">
+                <a href="{% url 'aura_app:settings' %}" class="profile-card {% if active_nav == 'settings' %}active{% endif %}">
+                    <div class="profile-left">
+                        <div class="profile-avatar">
+                            {% if request.user.is_authenticated %}
+                                {{ request.user.username|slice:":1"|upper }}
+                            {% else %}
+                                <i data-lucide="user" style="width:18px;height:18px;"></i>
+                            {% endif %}
+                        </div>
+                        <div class="profile-info">
+                            <div class="profile-name">
+                                {% if request.user.is_authenticated %}
+                                    {{ request.user.username }}
+                                {% else %}
+                                    User Profile
+                                {% endif %}
+                            </div>
+                            <div class="profile-sub">Manage settings</div>
+                        </div>
+                    </div>
+                    <span class="profile-gear">
+                        <i data-lucide="settings"></i>
+                    </span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="main-wrapper">
+            <header class="mobile-topbar">
+                <a href="{% url 'aura_app:dashboard' %}" class="brand" style="padding:0;">
+                    <div class="brand-logo" style="width:36px;height:36px;border-radius:10px;">
+                        <i data-lucide="sparkles"></i>
+                    </div>
+                    <div class="brand-text">
+                        <span class="brand-title" style="font-size:17px;">AURA</span>
+                        <span class="brand-subtitle" style="font-size:11px;">Your AI Health Companion</span>
+                    </div>
+                </a>
+                <button type="button" class="mobile-menu-btn" onclick="toggleSidebar(true)" aria-label="Open menu">
+                    <i data-lucide="menu"></i>
+                </button>
+            </header>
+
+            <main class="main-content">
+                {% if messages %}
+                <div class="alerts-stack">
+                    {% for message in messages %}
+                    <div class="alert {% if 'warning' in message.tags %}alert-warning{% elif 'error' in message.tags %}alert-danger{% else %}alert-success{% endif %}">
+                        <i data-lucide="{% if 'warning' in message.tags or 'error' in message.tags %}alert-triangle{% else %}check-circle-2{% endif %}" style="width:18px;height:18px;"></i>
+                        <span>{{ message }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <script>
+        function toggleSidebar(open) {
+            const sidebar = document.getElementById('appSidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (!sidebar || !backdrop) return;
+            sidebar.classList.toggle('open', open);
+            backdrop.classList.toggle('open', open);
+        }
+        if (window.lucide) {
+            lucide.createIcons();
+        }
+    </script>
+    {% block extra_scripts %}{% endblock %}
 </body>
 </html>
