@@ -13,9 +13,12 @@ from django.core.wsgi import get_wsgi_application
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'HealthAi.settings')
 
-application = get_wsgi_application()
-
 if os.environ.get('VERCEL') == '1':
+    import django
     from django.core.management import call_command
 
+    django.setup()
     call_command('migrate', interactive=False, verbosity=0)
+    call_command('collectstatic', interactive=False, verbosity=0)
+
+application = get_wsgi_application()

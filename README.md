@@ -118,4 +118,4 @@ AURA Health AI is a functional portfolio prototype built with **Django** and **S
 - Scanned PDFs are capped at 5 pages for Gemini Vision processing and digital PDFs at 20 pages to bound latency and payload size.
 - Encrypted/password-protected PDFs are rejected cleanly with `extraction_status = "failed"`.
 - Anonymous browser sessions share the existing project-wide report, mood, and schedule records; only chat history is isolated by session. This prototype does not implement production account-level data isolation.
-- On Vercel, SQLite and uploaded media use `/tmp` so the app can write in the serverless runtime. This storage is temporary and may be cleared between instances; user data is not durable there.
+- On Vercel, SQLite, uploaded media, and collected static assets use `/tmp` so the app can write in the serverless runtime. WhiteNoise serves the collected CSS; temporary storage may be cleared between instances, so user data is not durable there.
